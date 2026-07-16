@@ -1,0 +1,11 @@
+{
+  "id": "obsidian-glow-graph",
+  "name": "Glow Graph",
+  "version": "1.0.0",
+  "minAppVersion": "0.15.0",
+  "description": "Add stunning glowing effects to nodes and links in your Obsidian graph view",
+  "author": "gvdaumer-rgb",
+  "authorUrl": "https://github.com/gvdaumer-rgb",
+  "fundingUrl": "",
+  "isDesktopOnly": false
+}
