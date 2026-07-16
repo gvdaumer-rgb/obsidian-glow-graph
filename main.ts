@@ -89,15 +89,12 @@ export default class GlowGraphPlugin extends Plugin {
       const view = leaf.view as any;
       if (!view) return;
 
-      // Find the canvas or wrapper element
-      let target = view.containerEl;
+      // Find the container element
+      let target: any = view.containerEl;
       
       if (!target) {
-        // Try to find it another way
-        const leafEl = leaf.containerEl;
-        if (leafEl) {
-          target = leafEl;
-        }
+        // Try to find parent element
+        target = (leaf as any).containerEl || view.el;
       }
 
       if (target) {
