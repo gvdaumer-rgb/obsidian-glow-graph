@@ -4,14 +4,12 @@ interface GlowGraphSettings {
   enabled: boolean;
   glowIntensity: number;
   glowColor: string;
-  enableAnimation: boolean;
 }
 
 const DEFAULT_SETTINGS: GlowGraphSettings = {
   enabled: true,
   glowIntensity: 1,
   glowColor: "#6496FF",
-  enableAnimation: true,
 };
 
 export default class GlowGraphPlugin extends Plugin {
@@ -20,36 +18,60 @@ export default class GlowGraphPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
 
+    // Inject CSS styles
+    this.injectStyles();
+
     // Add the ribbon icon
     this.addRibbonIcon("dot-network", "Toggle Glow Graph", () => {
       this.settings.enabled = !this.settings.enabled;
       this.saveSettings();
-      this.applyGlowToAllGraphs();
+      this.updateGlowState();
     });
 
     // Add settings tab
     this.addSettingTab(new GlowGraphSettingTab(this.app, this));
 
-    // Apply glow when plugin loads
-    setTimeout(() => {
-      this.applyGlowToAllGraphs();
-    }, 1000);
+    // Apply glow on load
+    this.updateGlowState();
 
     // Watch for workspace changes
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
         setTimeout(() => {
-          this.applyGlowToAllGraphs();
+          this.updateGlowState();
         }, 500);
       })
     );
 
-    // Periodically update glow (in case graph re-renders)
+    // Periodically check and update
     this.registerInterval(
       window.setInterval(() => {
-        this.applyGlowToAllGraphs();
-      }, 2000)
+        this.updateGlowState();
+      }, 1000)
     );
+  }
+
+  private injectStyles() {
+    const styleId = "glow-graph-styles";
+    let styleEl = document.getElementById(styleId);
+    
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+
+    styleEl.textContent = `
+      .glow-graph-enabled canvas {
+        filter: drop-shadow(0 0 10px rgba(100, 150, 255, 0.6)) 
+                drop-shadow(0 0 20px rgba(100, 150, 255, 0.4)) !important;
+      }
+      
+      .glow-graph-enabled .canvas-wrapper {
+        filter: drop-shadow(0 0 10px rgba(100, 150, 255, 0.6)) 
+                drop-shadow(0 0 20px rgba(100, 150, 255, 0.4)) !important;
+      }
+    `;
   }
 
   async loadSettings() {
@@ -60,30 +82,34 @@ export default class GlowGraphPlugin extends Plugin {
     await this.saveData(this.settings);
   }
 
-  private applyGlowToAllGraphs() {
+  private updateGlowState() {
     const graphLeaves = this.app.workspace.getLeavesOfType("graph");
+    
     graphLeaves.forEach((leaf) => {
-      this.applyGlowToGraph(leaf.view as any);
-    });
-  }
+      const view = leaf.view as any;
+      if (!view) return;
 
-  private applyGlowToGraph(view: any) {
-    if (!view || !view.renderer) return;
-
-    try {
-      const canvas = view.renderer.canvas as HTMLCanvasElement;
-      if (!canvas) return;
-
-      if (this.settings.enabled) {
-        // Apply glow effect via CSS
-        canvas.style.filter = `drop-shadow(0 0 ${10 * this.settings.glowIntensity}px ${this.settings.glowColor}) drop-shadow(0 0 ${20 * this.settings.glowIntensity}px ${this.settings.glowColor})`;
-      } else {
-        // Remove glow effect
-        canvas.style.filter = "none";
+      // Find the canvas or wrapper element
+      let target = view.containerEl;
+      
+      if (!target) {
+        // Try to find it another way
+        const leafEl = leaf.containerEl;
+        if (leafEl) {
+          target = leafEl;
+        }
       }
-    } catch (error) {
-      console.error("Error applying glow to graph:", error);
-    }
+
+      if (target) {
+        if (this.settings.enabled) {
+          target.addClass("glow-graph-enabled");
+          console.log("Glow enabled on graph");
+        } else {
+          target.removeClass("glow-graph-enabled");
+          console.log("Glow disabled on graph");
+        }
+      }
+    });
   }
 }
 
@@ -108,13 +134,13 @@ class GlowGraphSettingTab extends PluginSettingTab {
         toggle.setValue(this.plugin.settings.enabled).onChange(async (value) => {
           this.plugin.settings.enabled = value;
           await this.plugin.saveSettings();
-          this.plugin["applyGlowToAllGraphs"]();
+          this.plugin["updateGlowState"]();
         })
       );
 
     new Setting(containerEl)
       .setName("Glow Intensity")
-      .setDesc("Adjust the brightness and spread of the glow (0.5 - 2)")
+      .setDesc("Adjust the brightness of the glow (0.5 - 2)")
       .addSlider((slider) =>
         slider
           .setLimits(0.5, 2, 0.1)
@@ -122,60 +148,17 @@ class GlowGraphSettingTab extends PluginSettingTab {
           .onChange(async (value) => {
             this.plugin.settings.glowIntensity = value;
             await this.plugin.saveSettings();
-            this.plugin["applyGlowToAllGraphs"]();
           })
       );
 
     new Setting(containerEl)
       .setName("Glow Color")
-      .setDesc("Choose the color for glow effect")
+      .setDesc("Choose the glow color")
       .addColorPicker((colorPicker) =>
         colorPicker.setValue(this.plugin.settings.glowColor).onChange(async (value) => {
           this.plugin.settings.glowColor = value;
           await this.plugin.saveSettings();
-          this.plugin["applyGlowToAllGraphs"]();
         })
       );
-
-    new Setting(containerEl)
-      .setName("Enable Animation")
-      .setDesc("Add pulsing animation effect")
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.enableAnimation).onChange(async (value) => {
-          this.plugin.settings.enableAnimation = value;
-          await this.plugin.saveSettings();
-          if (value) {
-            this.addAnimationStyles();
-          } else {
-            this.removeAnimationStyles();
-          }
-          this.plugin["applyGlowToAllGraphs"]();
-        })
-      );
-  }
-
-  private addAnimationStyles() {
-    let styleEl = document.getElementById("glow-graph-animation-styles");
-    if (!styleEl) {
-      styleEl = document.createElement("style");
-      styleEl.id = "glow-graph-animation-styles";
-      styleEl.textContent = `
-        @keyframes glow-pulse {
-          0%, 100% { filter: drop-shadow(0 0 10px rgba(100, 150, 255, 0.5)) drop-shadow(0 0 20px rgba(100, 150, 255, 0.3)); }
-          50% { filter: drop-shadow(0 0 20px rgba(100, 150, 255, 0.9)) drop-shadow(0 0 40px rgba(100, 150, 255, 0.6)); }
-        }
-        .canvas-wrapper.glow-animated {
-          animation: glow-pulse 2s ease-in-out infinite;
-        }
-      `;
-      document.head.appendChild(styleEl);
-    }
-  }
-
-  private removeAnimationStyles() {
-    const styleEl = document.getElementById("glow-graph-animation-styles");
-    if (styleEl) {
-      styleEl.remove();
-    }
   }
 }
