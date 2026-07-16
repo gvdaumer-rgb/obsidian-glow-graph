@@ -111,7 +111,7 @@ export default class GlowGraphPlugin extends Plugin {
       const svgElements = canvas.parentElement?.querySelectorAll("svg");
       if (svgElements) {
         svgElements.forEach((svg) => {
-          this.applyGlowToSVG(svg);
+          this.applyGlowToSVG(svg as SVGElement);
         });
       }
 
@@ -124,9 +124,9 @@ export default class GlowGraphPlugin extends Plugin {
 
   private applyGlowToSVG(svg: SVGElement) {
     // Apply glow filter to SVG
-    let defs = svg.querySelector("defs");
+    let defs = svg.querySelector("defs") as SVGDefsElement | null;
     if (!defs) {
-      defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+      defs = document.createElementNS("http://www.w3.org/2000/svg", "defs") as SVGDefsElement;
       svg.insertBefore(defs, svg.firstChild);
     }
 
@@ -137,7 +137,7 @@ export default class GlowGraphPlugin extends Plugin {
     }
 
     // Create new glow filter
-    const filter = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+    const filter = document.createElementNS("http://www.w3.org/2000/svg", "filter") as SVGFilterElement;
     filter.id = "glow-filter";
     filter.setAttribute("x", "-50%");
     filter.setAttribute("y", "-50%");
@@ -163,7 +163,7 @@ export default class GlowGraphPlugin extends Plugin {
     composite.setAttribute("result", "softGlow");
 
     // Merge
-    const merge = document.createElementNS("http://www.w3.org/2000/svg", "feMerge");
+    const merge = document.createElementNS("http://www.w3.org/2000/svg", "feMerge") as SVGFEMergeElement;
     const mergeNode1 = document.createElementNS("http://www.w3.org/2000/svg", "feMergeNode");
     mergeNode1.setAttribute("in", "softGlow");
     const mergeNode2 = document.createElementNS("http://www.w3.org/2000/svg", "feMergeNode");
